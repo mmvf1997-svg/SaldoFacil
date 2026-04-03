@@ -1,0 +1,254 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>SaldoFácil - Gestão Segura</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f0f2f5; margin:0; color: #333; }
+        header { background:#1b5e20; color:white; padding:15px 40px; display:none; justify-content:space-between; align-items:center; box-shadow: 0 2px 15px rgba(0,0,0,0.2); }
+        header h1 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; font-weight: 600; }
+        
+        /* Logotipo Premium */
+        .logo { 
+            background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%); 
+            color: white; 
+            width: 36px; 
+            height: 36px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            border-radius: 10px; 
+            font-weight: bold; 
+            font-size: 22px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.16);
+            border: 1px solid rgba(255,255,255,0.2);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+
+        main { padding: 30px; max-width: 1300px; margin: 0 auto; display: none; }
+        .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 25px; }
+        
+        .card { background:white; padding:25px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px;}
+        h3 { margin-top: 0; color: #1b5e20; border-bottom: 2px solid #f0f2f5; padding-bottom: 10px; }
+
+        table { width:100%; border-collapse:collapse; margin-top:15px; }
+        th { background: #f8f9fa; color: #666; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+        th, td { padding:12px; border-bottom:1px solid #eee; text-align:left; }
+        
+        .form-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        input, select { padding:12px; border:1px solid #ddd; border-radius:6px; flex: 1; outline: none; font-size: 14px;}
+
+        button { cursor:pointer; border-radius:6px; border:none; font-weight:bold; transition: 0.2s; }
+        .btn-add { background:#4caf50; color:white; padding:10px 20px; }
+        .btn-add:hover { background:#43a047; transform: translateY(-1px); }
+        .btn-del { background:#fee2e2; color:#c62828; padding:5px 10px; font-size: 12px; }
+        
+        .btn-logout { background: rgba(255,255,255,0.1); color: white; padding: 10px 20px; font-size: 14px; border: 1px solid rgba(255,255,255,0.4); }
+        .btn-logout:hover { background: white; color: #1b5e20; }
+        
+        #login-screen { position:fixed; inset:0; background:#f0f2f5; display:flex; align-items:center; justify-content:center; z-index:1000; }
+        .login-box { background:white; padding:45px; border-radius:20px; box-shadow:0 15px 35px rgba(0,0,0,0.1); width:350px; text-align:center; }
+        .banco-tag { background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2 style="color:#1b5e20; margin-bottom:30px; font-size: 28px; letter-spacing: -1px;">SaldoFácil</h2>
+        
+        <input type="text" id="user-field" placeholder="Usuário" style="width:100%; margin-bottom:15px; box-sizing:border-box;"><br>
+        <input type="password" id="pass-field" placeholder="Senha" style="width:100%; margin-bottom:25px; box-sizing:border-box;"><br>
+        
+        <button class="btn-add" style="width:100%; padding: 15px;" onclick="tentarLogin()">Entrar</button>
+        <p id="erro-msg" style="color:red; font-size:12px; margin-top:15px; display:none;">Credenciais incorretas.</p>
+    </div>
+</div>
+
+<header id="app-header">
+    <h1><div class="logo">$</div> SaldoFácil</h1>
+    <div style="display:flex; align-items:center;">
+        <span style="margin-right:20px; font-size: 14px; opacity: 0.9;">Usuário: <strong id="user-logged">---</strong></span>
+        <button class="btn-logout" onclick="fazerSair()">Sair e Salvar</button>
+    </div>
+</header>
+
+<main id="app-main">
+    <div class="grid">
+        <div>
+            <div class="card">
+                <h3>Registrar Transação</h3>
+                <form id="form-transacao" class="form-group">
+                    <select id="tipo-fluxo" onchange="checkBanco()">
+                        <option value="entrada">Entrada (+)</option>
+                        <option value="saida">Saída (-)</option>
+                    </select>
+                    
+                    <input type="text" id="campo-banco" placeholder="Instituição Bancária">
+                    
+                    <select id="meio-pagto">
+                        <option value="Dinheiro">Dinheiro</option>
+                        <option value="Cartão de Débito">Cartão de Débito</option>
+                        <option value="Cartão de Crédito">Cartão de Crédito</option>
+                        <option value="Pix">Pix</option>
+                        <option value="Deposito">Depósito</option>
+                    </select>
+                    
+                    <input type="number" id="valor-trans" step="0.01" placeholder="Valor R$" required>
+                    <input type="text" id="desc-trans" placeholder="Descrição da transação" required>
+                    <button type="submit" class="btn-add">Salvar</button>
+                </form>
+                
+                <div style="max-height: 450px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr><th>Origem</th><th>Meio</th><th>Fluxo</th><th>Valor</th><th>Descrição</th><th>Ação</th></tr>
+                        </thead>
+                        <tbody id="tabela-corpo"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card" style="background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%); color: white; text-align: center; border: none;">
+                <h3 style="color: rgba(255,255,255,0.8); border-bottom: 1px solid rgba(255,255,255,0.2)">Saldo Total</h3>
+                <h1 style="margin: 20px 0; font-size: 48px; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">R$ <span id="valor-saldo">0,00</span></h1>
+            </div>
+
+            <div class="card">
+                <h3>Controle de Dívidas (Fiado)</h3>
+                <form id="form-fiado" class="form-group">
+                    <input type="text" id="fiado-nome" placeholder="Nome do Credor" required>
+                    <input type="number" id="fiado-valor" step="0.01" placeholder="Valor devido" required>
+                    <button type="submit" class="btn-add" style="background:#e65100; width:100%">Lançar Dívida</button>
+                </form>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 10px; background: #fff5f5; border-radius: 8px;">
+                    <span style="color: #666; font-size: 14px;">Total Pendente:</span>
+                    <span style="font-weight:bold; color:#c62828; font-size: 18px;">R$ <span id="valor-fiado">0,00</span></span>
+                </div>
+                <div style="max-height: 200px; overflow-y: auto; margin-top: 10px;">
+                    <table id="tabela-fiados"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    let storage = JSON.parse(localStorage.getItem('saldoFacil_DB')) || { 
+        user: { login: "", senha: "" }, 
+        transacoes: [], 
+        fiados: [] 
+    };
+
+    function tentarLogin() {
+        const login = document.getElementById('user-field').value.trim();
+        const senha = document.getElementById('pass-field').value.trim();
+        const erro = document.getElementById('erro-msg');
+
+        if(!login || !senha) { alert("Informe usuário e senha"); return; }
+
+        if(storage.user.login === "") {
+            storage.user.login = login;
+            storage.user.senha = senha;
+            salvarTudo();
+            liberarApp();
+        } 
+        else if(storage.user.login === login && storage.user.senha === senha) {
+            liberarApp();
+        } else {
+            erro.style.display = "block";
+        }
+    }
+
+    function liberarApp() {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-header').style.display = 'flex';
+        document.getElementById('app-main').style.display = 'block';
+        document.getElementById('user-logged').innerText = storage.user.login;
+        atualizarTela();
+    }
+
+    function fazerSair() {
+        salvarTudo();
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('app-header').style.display = 'none';
+        document.getElementById('app-main').style.display = 'none';
+        document.getElementById('pass-field').value = "";
+        document.getElementById('erro-msg').style.display = "none";
+    }
+
+    function checkBanco() {
+        const fluxo = document.getElementById('tipo-fluxo').value;
+        const inputBanco = document.getElementById('campo-banco');
+        inputBanco.style.display = (fluxo === 'saida') ? 'none' : 'block';
+    }
+
+    function salvarTudo() {
+        localStorage.setItem('saldoFacil_DB', JSON.stringify(storage));
+        atualizarTela();
+    }
+
+    function atualizarTela() {
+        checkBanco();
+        const lista = document.getElementById('tabela-corpo');
+        lista.innerHTML = storage.transacoes.map((t, i) => `
+            <tr>
+                <td>${t.banco ? `<span class="banco-tag">${t.banco}</span>` : '---'}</td>
+                <td><small>${t.meio}</small></td>
+                <td style="color: ${t.tipo === 'entrada' ? '#2e7d32' : '#c62828'}"><strong>${t.tipo.toUpperCase()}</strong></td>
+                <td>R$ ${t.valor.toLocaleString('pt-BR', {minimumFractionDigits:2})}</td>
+                <td>${t.desc}</td>
+                <td><button class="btn-del" onclick="removerT(${i})">X</button></td>
+            </tr>
+        `).reverse().join('');
+
+        let total = storage.transacoes.reduce((acc, cur) => cur.tipo === 'entrada' ? acc + cur.valor : acc - cur.valor, 0);
+        document.getElementById('valor-saldo').innerText = total.toLocaleString('pt-BR', {minimumFractionDigits:2});
+
+        const listaF = document.getElementById('tabela-fiados');
+        listaF.innerHTML = storage.fiados.map((f, i) => `
+            <tr>
+                <td>${f.nome}</td>
+                <td>R$ ${f.valor.toFixed(2)}</td>
+                <td><button class="btn-del" style="color:green; background:#e8f5e9; border: 1px solid #c3e6cb;" onclick="removerF(${i})">Liquidado</button></td>
+            </tr>
+        `).join('');
+
+        let totalF = storage.fiados.reduce((acc, cur) => acc + cur.valor, 0);
+        document.getElementById('valor-fiado').innerText = totalF.toLocaleString('pt-BR', {minimumFractionDigits:2});
+    }
+
+    document.getElementById('form-transacao').onsubmit = (e) => {
+        e.preventDefault();
+        storage.transacoes.push({
+            banco: document.getElementById('campo-banco').value,
+            meio: document.getElementById('meio-pagto').value,
+            tipo: document.getElementById('tipo-fluxo').value,
+            valor: parseFloat(document.getElementById('valor-trans').value),
+            desc: document.getElementById('desc-trans').value
+        });
+        salvarTudo();
+        e.target.reset();
+    };
+
+    document.getElementById('form-fiado').onsubmit = (e) => {
+        e.preventDefault();
+        storage.fiados.push({
+            nome: document.getElementById('fiado-nome').value,
+            valor: parseFloat(document.getElementById('fiado-valor').value)
+        });
+        salvarTudo();
+        e.target.reset();
+    };
+
+    function removerT(i) { 
+        const originalIndex = storage.transacoes.length - 1 - i;
+        storage.transacoes.splice(originalIndex, 1); 
+        salvarTudo(); 
+    }
+    function removerF(i) { storage.fiados.splice(i, 1); salvarTudo(); }
+</script>
+</body>
+</html>
