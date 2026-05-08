@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -8,7 +8,6 @@
         header { background:#1b5e20; color:white; padding:15px 40px; display:none; justify-content:space-between; align-items:center; box-shadow: 0 2px 15px rgba(0,0,0,0.2); }
         header h1 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; font-weight: 600; }
         
-        /* Logotipo Premium */
         .logo { 
             background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%); 
             color: white; 
@@ -60,8 +59,8 @@
         <input type="text" id="user-field" placeholder="Usuário" style="width:100%; margin-bottom:15px; box-sizing:border-box;"><br>
         <input type="password" id="pass-field" placeholder="Senha" style="width:100%; margin-bottom:25px; box-sizing:border-box;"><br>
         
-        <button class="btn-add" style="width:100%; padding: 15px;" onclick="tentarLogin()">Entrar</button>
-        <p id="erro-msg" style="color:red; font-size:12px; margin-top:15px; display:none;">Credenciais incorretas.</p>
+        <button class="btn-add" style="width:100%; padding: 15px;" onclick="tentarLogin()">Entrar / Cadastrar</button>
+        <p id="erro-msg" style="color:red; font-size:12px; margin-top:15px; display:none;">Senha incorreta para este usuário.</p>
     </div>
 </div>
 
@@ -136,11 +135,8 @@
 </main>
 
 <script>
-    let storage = JSON.parse(localStorage.getItem('saldoFacil_DB')) || { 
-        user: { login: "", senha: "" }, 
-        transacoes: [], 
-        fiados: [] 
-    };
+    let db = JSON.parse(localStorage.getItem('saldoFacil_Global')) || { users: [] };
+    let currentUserIndex = -1;
 
     function tentarLogin() {
         const login = document.getElementById('user-field').value.trim();
@@ -149,16 +145,26 @@
 
         if(!login || !senha) { alert("Informe usuário e senha"); return; }
 
-        if(storage.user.login === "") {
-            storage.user.login = login;
-            storage.user.senha = senha;
-            salvarTudo();
-            liberarApp();
-        } 
-        else if(storage.user.login === login && storage.user.senha === senha) {
+        let userIdx = db.users.findIndex(u => u.login === login);
+
+        if(userIdx === -1) {
+            // Registro automático de novos usuários
+            db.users.push({
+                login: login,
+                senha: senha,
+                transacoes: [],
+                fiados: []
+            });
+            currentUserIndex = db.users.length - 1;
+            salvarGlobal();
             liberarApp();
         } else {
-            erro.style.display = "block";
+            if(db.users[userIdx].senha === senha) {
+                currentUserIndex = userIdx;
+                liberarApp();
+            } else {
+                erro.style.display = "block";
+            }
         }
     }
 
@@ -166,17 +172,19 @@
         document.getElementById('login-screen').style.display = 'none';
         document.getElementById('app-header').style.display = 'flex';
         document.getElementById('app-main').style.display = 'block';
-        document.getElementById('user-logged').innerText = storage.user.login;
+        document.getElementById('user-logged').innerText = db.users[currentUserIndex].login;
         atualizarTela();
     }
 
     function fazerSair() {
-        salvarTudo();
+        salvarGlobal();
         document.getElementById('login-screen').style.display = 'flex';
         document.getElementById('app-header').style.display = 'none';
         document.getElementById('app-main').style.display = 'none';
         document.getElementById('pass-field').value = "";
+        document.getElementById('user-field').value = "";
         document.getElementById('erro-msg').style.display = "none";
+        currentUserIndex = -1;
     }
 
     function checkBanco() {
@@ -185,15 +193,19 @@
         inputBanco.style.display = (fluxo === 'saida') ? 'none' : 'block';
     }
 
-    function salvarTudo() {
-        localStorage.setItem('saldoFacil_DB', JSON.stringify(storage));
-        atualizarTela();
+    function salvarGlobal() {
+        localStorage.setItem('saldoFacil_Global', JSON.stringify(db));
+        if(currentUserIndex !== -1) atualizarTela();
     }
 
     function atualizarTela() {
+        if(currentUserIndex === -1) return;
         checkBanco();
+        
+        const user = db.users[currentUserIndex];
         const lista = document.getElementById('tabela-corpo');
-        lista.innerHTML = storage.transacoes.map((t, i) => `
+        
+        lista.innerHTML = user.transacoes.map((t, i) => `
             <tr>
                 <td>${t.banco ? `<span class="banco-tag">${t.banco}</span>` : '---'}</td>
                 <td><small>${t.meio}</small></td>
@@ -204,11 +216,11 @@
             </tr>
         `).reverse().join('');
 
-        let total = storage.transacoes.reduce((acc, cur) => cur.tipo === 'entrada' ? acc + cur.valor : acc - cur.valor, 0);
+        let total = user.transacoes.reduce((acc, cur) => cur.tipo === 'entrada' ? acc + cur.valor : acc - cur.valor, 0);
         document.getElementById('valor-saldo').innerText = total.toLocaleString('pt-BR', {minimumFractionDigits:2});
 
         const listaF = document.getElementById('tabela-fiados');
-        listaF.innerHTML = storage.fiados.map((f, i) => `
+        listaF.innerHTML = user.fiados.map((f, i) => `
             <tr>
                 <td>${f.nome}</td>
                 <td>R$ ${f.valor.toFixed(2)}</td>
@@ -216,39 +228,44 @@
             </tr>
         `).join('');
 
-        let totalF = storage.fiados.reduce((acc, cur) => acc + cur.valor, 0);
+        let totalF = user.fiados.reduce((acc, cur) => acc + cur.valor, 0);
         document.getElementById('valor-fiado').innerText = totalF.toLocaleString('pt-BR', {minimumFractionDigits:2});
     }
 
     document.getElementById('form-transacao').onsubmit = (e) => {
         e.preventDefault();
-        storage.transacoes.push({
+        db.users[currentUserIndex].transacoes.push({
             banco: document.getElementById('campo-banco').value,
             meio: document.getElementById('meio-pagto').value,
             tipo: document.getElementById('tipo-fluxo').value,
             valor: parseFloat(document.getElementById('valor-trans').value),
             desc: document.getElementById('desc-trans').value
         });
-        salvarTudo();
+        salvarGlobal();
         e.target.reset();
     };
 
     document.getElementById('form-fiado').onsubmit = (e) => {
         e.preventDefault();
-        storage.fiados.push({
+        db.users[currentUserIndex].fiados.push({
             nome: document.getElementById('fiado-nome').value,
             valor: parseFloat(document.getElementById('fiado-valor').value)
         });
-        salvarTudo();
+        salvarGlobal();
         e.target.reset();
     };
 
     function removerT(i) { 
-        const originalIndex = storage.transacoes.length - 1 - i;
-        storage.transacoes.splice(originalIndex, 1); 
-        salvarTudo(); 
+        const user = db.users[currentUserIndex];
+        const originalIndex = user.transacoes.length - 1 - i;
+        user.transacoes.splice(originalIndex, 1); 
+        salvarGlobal(); 
     }
-    function removerF(i) { storage.fiados.splice(i, 1); salvarTudo(); }
+    
+    function removerF(i) { 
+        db.users[currentUserIndex].fiados.splice(i, 1); 
+        salvarGlobal(); 
+    }
 </script>
 </body>
 </html>
